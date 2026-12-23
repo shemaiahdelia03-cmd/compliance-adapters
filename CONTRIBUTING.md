@@ -59,7 +59,7 @@ If you see confusing results from stale build output, run `npm run clean` to rem
 2. Make your change, keeping it scoped to the linked issue.
 3. Add or update tests — PRs that touch behavior without test coverage will be asked to add it.
 4. Run `npm run lint` and `npm test` locally before opening a PR.
-5. For release-related changes, add notes under `[Unreleased]` in the root `CHANGELOG.md`; maintainer release preparation moves those notes into a dated versioned entry.
+5. For release-related changes, add notes under `[Unreleased]` in the root `CHANGELOG.md`. CI only checks that the current version has a dated release entry; the empty-`[Unreleased]` check runs only during the release workflow. Maintainer release preparation moves those notes into a dated versioned entry.
 6. Open a PR referencing the issue number (`Fixes #123`) and describe what you changed and why.
 
 ## Changeset policy

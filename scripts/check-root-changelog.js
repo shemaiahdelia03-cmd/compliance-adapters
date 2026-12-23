@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+/**
+ * Copyright (c) 2026 stellar-compliance-kit
+ * SPDX-License-Identifier: MIT
+ *
+ * Checks that CHANGELOG.md contains a dated release entry for the current
+ * package version. Run in CI on every pull request.
+ *
+ * The [Unreleased] section is intentionally NOT checked here — contributors
+ * are expected to add notes there. See scripts/check-changelog-release.js
+ * for the check that is run only during the release workflow.
+ */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,12 +32,4 @@ if (!releaseHeading.test(changelog)) {
   process.exit(1);
 }
 
-const unreleasedSection = changelog.match(/^## \[Unreleased\]([\s\S]*?)(?=^## \[)/m)?.[1] ?? '';
-if (unreleasedSection.trim()) {
-  console.error(
-    'CHANGELOG.md [Unreleased] must be empty when preparing a release; move its notes into the dated release entry.',
-  );
-  process.exit(1);
-}
-
-console.log(`Root CHANGELOG.md contains the ${packageJson.version} release entry.`);
+console.log(`CHANGELOG.md contains the ${packageJson.version} release entry. ✓`);
