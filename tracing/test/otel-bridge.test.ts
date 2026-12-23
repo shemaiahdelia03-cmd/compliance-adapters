@@ -96,6 +96,7 @@ describe('createOtelTracer (issue #826)', () => {
     expect(tracer.extractContext(header)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       spanId: '00f067aa0ba902b7',
+      sampled: true,
     });
   });
 });
@@ -128,7 +129,7 @@ describe('ConsoleSpanExporter (issue #1031)', () => {
     expect(output).toContain('true');
   });
 
-  it('is invoked by DefaultTracer with the expected span data', () => {
+  it('is invoked by DefaultTracer with the expected span data', async () => {
     const exported: SpanData[] = [];
     const consoleExporter = new ConsoleSpanExporter({ logger: () => undefined });
     const exportSpy = jest.spyOn(consoleExporter, 'export').mockImplementation((span: SpanData) => {
@@ -140,6 +141,7 @@ describe('ConsoleSpanExporter (issue #1031)', () => {
     span.setAttribute('phase', 'payment_check');
     span.setAttribute('retries', 1);
     span.end('ok');
+    await tracer.shutdown();
 
     expect(exportSpy).toHaveBeenCalledTimes(1);
     expect(exported).toHaveLength(1);
