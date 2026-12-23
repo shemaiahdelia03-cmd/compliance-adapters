@@ -1,14 +1,16 @@
 name: Lockfile Drift & Clean Install
 
-# CI's main `test-unit` job runs `npm ci`, which installs strictly from the
-# committed package-lock.json and never re-resolves against the seven
-# workspace package.json files. That means a lockfile that has silently
-# drifted from what package.json actually specifies (e.g. a hand-edited
-# version range) can pass CI yet break a real `npm install` for consumers.
+# Checks two distinct properties of the lockfile on a schedule:
 #
-# This job periodically deletes the lockfile, runs a from-scratch
-# `npm install`, and fails if the regenerated lockfile differs from the
-# committed one — then proves a clean checkout still builds.
+# 1. manifest-sync: verifies the committed lockfile is consistent with the
+#    workspace package.json files, using `npm install --package-lock-only`.
+#    This detects genuine drift (e.g. a hand-edited version range that the
+#    lockfile no longer satisfies) without being tripped by transitive
+#    dependency releases.
+#
+# 2. clean-install: deletes the lockfile, regenerates it from scratch, and
+#    builds to prove a fresh checkout still works. This is a periodic build
+#    health check, not a drift detector.
 
 on:
   schedule:
@@ -24,19 +26,43 @@ permissions:
   contents: read
 
 jobs:
-  clean-install:
-    name: Clean npm install & build
+  manifest-sync:
+    name: Check manifest/lockfile consistency
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [20.x]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Use Node.js ${{ matrix.node-version }}
+      - name: Use Node.js 20.x
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 20.x
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Check lockfile matches manifests
+        # --package-lock-only updates the lockfile metadata without touching
+        # node_modules; it fails when a declared range cannot be satisfied by
+        # the recorded resolution, which is the real drift we care about.
+        run: npm install --package-lock-only
+
+      - name: Fail if lockfile changed
+        run: |
+          if ! git diff --exit-code -- package-lock.json; then
+            echo "::error::package-lock.json does not satisfy the workspace package.json manifests."
+            echo "Run 'npm install' locally and commit the updated package-lock.json."
+            exit 1
+          fi
+
+  clean-install:
+    name: Clean npm install & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20.x
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
@@ -45,14 +71,6 @@ jobs:
 
       - name: Fresh npm install (from-scratch resolution)
         run: npm install
-
-      - name: Fail if the lockfile drifted
-        run: |
-          if ! git diff --exit-code -- package-lock.json; then
-            echo "::error::package-lock.json is out of sync with the package.json files."
-            echo "Run 'npm install' locally and commit the regenerated package-lock.json."
-            exit 1
-          fi
 
       - name: Build from a clean checkout
         run: npm run build
