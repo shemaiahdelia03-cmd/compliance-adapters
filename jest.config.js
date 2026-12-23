@@ -3,19 +3,18 @@
  * gives a single run with a combined coverage report. Per-package
  * `npm test --workspace=<pkg>` still uses each package's own jest.config.js.
  * e2e-tests is excluded (needs Docker); run it with `npm run test:e2e`.
+ *
+ * The package list is derived from the workspaces field in package.json so
+ * new workspace packages are picked up automatically.
  */
-const packages = [
-  'backoff',
-  'logger',
-  'shared',
-  'tracing-types',
-  'metrics',
-  'sep10-auth',
-  'sanctions-oracle',
-  'horizon-listener',
-  'examples/full-stack-demo',
-  'examples/sep10-sanctions-gate',
-];
+const path = require('path');
+const fs = require('fs');
+
+const rootPkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+
+// Exclude e2e-tests (needs Docker). All other workspaces are included.
+const EXCLUDED = new Set(['e2e-tests']);
+const packages = (rootPkg.workspaces || []).filter((p) => !EXCLUDED.has(p));
 
 module.exports = {
   projects: [
